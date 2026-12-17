@@ -110,7 +110,12 @@ OPD_ARCHIVE_COLUMNS = ("RB Number", "Reported Date", "Reported Time",
                        "Occurred District", "Occurred Block LAT",
                        "Occurred Block LON")
 
-OVERPASS = "https://overpass-api.de/api/interpreter"
+# Tried in order. Both run the same OSM data; the second is a community
+# instance used only when the main one is shedding load.
+OVERPASS_MIRRORS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+)
 # Douglas and Sarpy counties in Nebraska plus Council Bluffs across the river.
 BBOX = (40.95, -96.35, 41.45, -95.65)
 OVERPASS_QUERY = f"""
@@ -123,18 +128,49 @@ out body;
 """
 
 
-def get(url, params, retries=4):
+# Statuses that mean "busy, try later" rather than "your request is wrong".
+# 520-524 are Cloudflare's origin errors, which Overpass sits behind.
+TRANSIENT_STATUS = {408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524}
+MAX_WAIT = 300
+
+
+def retry_after(err):
+    """Seconds from a Retry-After header, if the server sent a usable one."""
+    value = err.headers.get("Retry-After") if err.headers else None
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def get(url, params, retries=4, backoff=1):
+    """POST params to url and return the JSON body.
+
+    Retries network errors and transient HTTP statuses, waiting
+    backoff * 2**attempt seconds (or the server's Retry-After), capped at
+    MAX_WAIT. Other HTTP errors raise at once: retrying a 400 changes nothing.
+    """
     body = urllib.parse.urlencode(params).encode()
     for attempt in range(retries):
+        wait = backoff * 2 ** attempt
         try:
             req = urllib.request.Request(url, data=body,
                                          headers={"User-Agent": "omaha-public-safety-archive/1.0"})
             with urllib.request.urlopen(req, timeout=120, context=SSL_CTX) as r:
                 payload = json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in TRANSIENT_STATUS or attempt == retries - 1:
+                raise
+            wait = retry_after(e) or wait
+            print(f"    {url}: HTTP {e.code}, retrying in {min(wait, MAX_WAIT)}s",
+                  file=sys.stderr)
+            time.sleep(min(wait, MAX_WAIT))
+            continue
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
             if attempt == retries - 1:
                 raise
-            time.sleep(2 ** attempt)
+            print(f"    {url}: {e}, retrying in {min(wait, MAX_WAIT)}s", file=sys.stderr)
+            time.sleep(min(wait, MAX_WAIT))
             continue
         if "error" in payload:
             raise RuntimeError(f"{url}: {payload['error']}")
@@ -418,8 +454,25 @@ def ingest_flock(conn, _since):
     return len(rows), 0
 
 
+def overpass(query):
+    """Run query against each mirror in turn; raise the last error if all fail.
+
+    Overpass sheds load with 502/504 for minutes at a time, so each mirror
+    gets 30s then 60s between its three tries before the next is used.
+    """
+    last = None
+    for url in OVERPASS_MIRRORS:
+        try:
+            return get(url, {"data": query}, retries=3, backoff=30)
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError,
+                RuntimeError) as e:
+            print(f"    {url} failed: {e}", file=sys.stderr)
+            last = e
+    raise last
+
+
 def ingest_alpr(conn, _since):
-    payload = get(OVERPASS, {"data": OVERPASS_QUERY})
+    payload = overpass(OVERPASS_QUERY)
     now = datetime.now(LOCAL).strftime("%Y-%m-%dT%H:%M:%S")
     rows = []
     for e in payload["elements"]:

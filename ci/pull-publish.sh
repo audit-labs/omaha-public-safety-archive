@@ -40,8 +40,9 @@ else
   python ingest.py opd sarpy cbpd flock
 fi
 # alpr is the OSM camera list from Overpass, which is not always reachable from
-# GitHub's runners. It must not hold back the incident archive: publish anyway
-# and leave alpr-failed for the workflow's last step to fail the run.
+# GitHub's runners even with ingest.py's retries and mirror fallback. It must
+# not hold back the incident archive: publish anyway and leave alpr-failed for
+# the workflow's last step to fail the run.
 rm -f alpr-failed
 python ingest.py alpr || { echo "ERROR: alpr (Overpass) pull failed; publishing the rest"; touch alpr-failed; }
 
