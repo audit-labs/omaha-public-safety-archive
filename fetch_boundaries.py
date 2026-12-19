@@ -5,6 +5,7 @@ data, so this is a rare manual refresh rather than part of the daily pull.
 Douglas County publishes its own city limits and boundary; Sarpy publishes
 municipal boundaries under a different field name. Council Bluffs sits in
 Pottawattamie County, Iowa, which publishes neither, so it is unoutlined.
+Lincoln's city limit is the city's own 2023 layer, the newest it publishes.
 """
 
 import json
@@ -30,6 +31,9 @@ LAYERS = [
     {"kind": "city", "name_field": "NAME",
      "url": "https://geodata.sarpy.gov/arcgis/rest/services/Cadastral"
             "/LandRecordsDynamic/MapServer/39"},
+    {"kind": "city", "name": "Lincoln", "name_field": None,
+     "url": "https://services1.arcgis.com/wpJGOi6N4Rq5cqFv/arcgis/rest/services"
+            "/City_Limit_2023/FeatureServer/0"},
 ]
 
 

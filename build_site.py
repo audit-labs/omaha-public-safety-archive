@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 import analysis
+from ingest import LINCOLN_BBOX
 
 ROOT = Path(__file__).parent
 OUT = ROOT / "site"
@@ -44,7 +45,7 @@ def totals(conn):
 
 
 def outcomes(conn):
-    df = analysis.stop_outcomes(analysis.load_incidents(conn))
+    df = analysis.stop_outcomes(analysis.load_incidents(conn, located=False))
     if df.empty:
         return []
     wide = df.pivot(index="agency", columns="outcome", values="rate")
@@ -84,14 +85,17 @@ def weekly(conn):
     return out
 
 
-def boundaries():
-    """City limits and the county line, rounded to ~11 m for the wire."""
+def boundaries(lincoln):
+    """City limits and the county line, rounded to ~11 m for the wire, for the
+    metro map or the Lincoln one."""
     src = ROOT / "raw_data" / "boundaries.geojson"
     if not src.exists():
         return []
     gj = json.loads(src.read_text())
     out = []
     for f in gj["features"]:
+        if (f["properties"]["name"] == "Lincoln") != lincoln:
+            continue
         g = f["geometry"]
         polys = ([g["coordinates"]] if g["type"] == "Polygon"
                  else g["coordinates"])
@@ -102,21 +106,39 @@ def boundaries():
     return out
 
 
+def grid_cells(points):
+    lat = (np.floor(points["lat"] / CELL) * CELL).round(4)
+    lon = (np.floor(points["lon"] / CELL) * CELL).round(4)
+    grid = (points.assign(clat=lat, clon=lon)
+                  .groupby(["clat", "clon"]).size().reset_index(name="n"))
+    grid = grid[grid["n"] >= 2]          # single points are noise at this zoom
+    return [[round(r.clat, 4), round(r.clon, 4), int(r.n)]
+            for r in grid.itertuples()]
+
+
 def map_layers(conn):
+    """Two maps: metro vehicle stops, and Lincoln calls for service. Lincoln's
+    stops have no location, so its map shows the dispatch records instead."""
     df = analysis.load_incidents(conn)
-    stops = df[df["is_stop"] == 1].dropna(subset=["lat", "lon"])
-    lat = (np.floor(stops["lat"] / CELL) * CELL).round(4)
-    lon = (np.floor(stops["lon"] / CELL) * CELL).round(4)
-    grid = (stops.assign(clat=lat, clon=lon)
-                 .groupby(["clat", "clon"]).size().reset_index(name="n"))
-    grid = grid[grid["n"] >= 2]          # single stops are noise at this zoom
     cams = analysis.load_cameras(conn)
+    s, w, n, e = LINCOLN_BBOX
+    in_lincoln = cams["lat"].between(s, n) & cams["lon"].between(w, e)
+    as_points = lambda c: [[round(r.lat, 5), round(r.lon, 5)] for r in c.itertuples()]
     return {
         "cell": CELL,
-        "boundaries": boundaries(),
-        "cells": [[round(r.clat, 4), round(r.clon, 4), int(r.n)]
-                  for r in grid.itertuples()],
-        "cameras": [[round(r.lat, 5), round(r.lon, 5)] for r in cams.itertuples()],
+        "metro": {
+            "boundaries": boundaries(lincoln=False),
+            "cells": grid_cells(df[df["is_stop"] == 1]),
+            "cameras": as_points(cams[~in_lincoln]),
+        },
+        "lincoln": {
+            "boundaries": boundaries(lincoln=True),
+            "cells": grid_cells(df[df["agency"] == "Lincoln PD"]),
+            "cameras": as_points(cams[in_lincoln]),
+        },
+        "lincoln_placed": conn.execute(
+            """SELECT ROUND(AVG(lat IS NOT NULL), 4) FROM incidents_current
+                WHERE source = 'lpd'""").fetchone()[0],
     }
 
 

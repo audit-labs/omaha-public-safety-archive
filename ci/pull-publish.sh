@@ -33,11 +33,11 @@ cat before.txt
 # OPD amends records filed months ago; sweep the whole feed on Sundays.
 if [ "$(date -u +%u)" = "7" ]; then
   echo "full sweep"
-  python ingest.py --full opd sarpy cbpd flock opd_archive
+  python ingest.py --full opd sarpy cbpd lpd lpd_stops flock opd_archive
 else
   # The default set, spelled out: Python 3.14's argparse rejects an empty
   # list against choices, so a bare call errors before it pulls anything.
-  python ingest.py opd sarpy cbpd flock
+  python ingest.py opd sarpy cbpd lpd lpd_stops flock
 fi
 # alpr is the OSM camera list from Overpass, which is not always reachable from
 # GitHub's runners even with ingest.py's retries and mirror fallback. It must
@@ -86,7 +86,7 @@ gh release upload archive metro.db.gz --clobber
 gh release delete-asset archive metro.db.new.gz --yes
 rm metro.db.gz metro.db.new.gz
 {
-  echo "SQLite archive of Omaha metro police incident feeds, rebuilt twice daily."
+  echo "SQLite archive of Omaha metro and Lincoln police incident feeds, rebuilt twice daily."
   echo "Sarpy County and Council Bluffs publish a rolling 12-month window,"
   echo "so this holds records their own feeds no longer serve."
   echo

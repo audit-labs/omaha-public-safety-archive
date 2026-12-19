@@ -1,1 +1,2 @@
 certifi
+numpy>=2.5.5

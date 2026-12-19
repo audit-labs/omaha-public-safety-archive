@@ -19,6 +19,12 @@ Sources:
           back to 2022-01-01, so this is the only route to the earlier years,
           and it carries the statute description rather than a NIBRS category.
           Reported crimes only: no stops, no dispositions.
+  lpd     Lincoln PD dispatch records, one table per year, refreshed in batches
+          every few months. No coordinates: addresses are placed against the
+          city's address points (lincoln_geocode.py).
+  lpd_stops
+          Lincoln PD traffic stops, one table per year. No location and no
+          record id.
 
 All three ArcGIS services return UTC epochs. Their WHERE literals do not agree:
 OPD and Council Bluffs use UTC, Sarpy uses America/Chicago, so each source
@@ -29,6 +35,7 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import sqlite3
 import ssl
 import sys
@@ -38,6 +45,8 @@ import urllib.parse
 import urllib.request
 
 import certifi
+
+from lincoln_geocode import POINTS as LPD_POINTS, Streets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -110,19 +119,42 @@ OPD_ARCHIVE_COLUMNS = ("RB Number", "Reported Date", "Reported Time",
                        "Occurred District", "Occurred Block LAT",
                        "Occurred Block LON")
 
+# Lincoln PD's tables, one per year under names that change from year to year
+# (LPD_Dispatch_Records2026, LPD_Dispatch_Records_2025_, LPD_Traffic_Stops_2024___Copy).
+LPD_ORG = "https://services1.arcgis.com/wpJGOi6N4Rq5cqFv/arcgis/rest/services"
+LPD_FIRST_YEAR = 2025
+LPD_LAYERS = {
+    "dispatch": re.compile(r"^LPD_Dispatch_Records_?(\d{4})_?$", re.IGNORECASE),
+    "stops": re.compile(r"^LPD_Traffic_Stops_(\d{4})(?:___Copy)?$", re.IGNORECASE),
+}
+# A handful of dispatch rows have a comma in the address that shifted every
+# later column; their case number is lost, so they are skipped.
+LPD_CASE = re.compile(r"^C\d-\d+$")
+# Codes from the "Police stops field values" in LPD's code tables. The tables
+# label outcome 2 "Traffic official" without defining it; it is read here as an
+# official traffic citation, as distinct from the warning in 1.
+LPD_REASON = {1: "Traffic probable cause", 2: "Criminal probable cause", 3: "Other"}
+LPD_OUTCOME = {1: "TRAFFIC WARNING", 2: "TRAFFIC CITATION",
+               3: "CRIMINAL CITATION AND RELEASE", 4: "ARREST - LODGED IN JAIL",
+               5: "NO ACTION"}
+
 # Tried in order. Both run the same OSM data; the second is a community
 # instance used only when the main one is shedding load.
 OVERPASS_MIRRORS = (
     "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
 )
-# Douglas and Sarpy counties in Nebraska plus Council Bluffs across the river.
+# Douglas and Sarpy counties in Nebraska plus Council Bluffs across the river,
+# and Lincoln.
 BBOX = (40.95, -96.35, 41.45, -95.65)
+LINCOLN_BBOX = (40.70, -96.85, 40.95, -96.55)
 OVERPASS_QUERY = f"""
 [out:json][timeout:120];
 (
   node["man_made"="surveillance"]["surveillance:type"="ALPR"]{BBOX};
   node["man_made"="surveillance"]["surveillance:zone"="traffic"]["brand"~"Flock",i]{BBOX};
+  node["man_made"="surveillance"]["surveillance:type"="ALPR"]{LINCOLN_BBOX};
+  node["man_made"="surveillance"]["surveillance:zone"="traffic"]["brand"~"Flock",i]{LINCOLN_BBOX};
 );
 out body;
 """
@@ -390,6 +422,106 @@ def ingest_opd_archive(conn, _since):
     return upsert(conn, rows)
 
 
+def lpd_layers(kind, since):
+    """(year, layer url) for each Lincoln table of this kind worth pulling.
+
+    The tables are refreshed in batches that backfill months at once, so a date
+    window would miss rows; instead every table for a year the window touches is
+    read whole."""
+    first = LPD_FIRST_YEAR if since is None else max(LPD_FIRST_YEAR, since.year)
+    found = {}
+    for s in get(LPD_ORG, {"f": "json"})["services"]:
+        m = LPD_LAYERS[kind].match(s["name"])
+        if m and int(m.group(1)) >= first:
+            found[int(m.group(1))] = f"{LPD_ORG}/{s['name']}/{s['type']}/0"
+    return sorted(found.items())
+
+
+def lpd_rows(url):
+    return query_all({"url": url, "oid": "ObjectId", "page": 1000}, None)
+
+
+def lpd_places(conn, addresses):
+    """address -> (lat, lon) for Lincoln addresses, geocoding any not yet cached.
+
+    Cached once per address, unplaced ones included, so a record's coordinates
+    do not change between runs and file false amendments."""
+    cached = {a: (la, lo) for a, la, lo in
+              conn.execute("SELECT address, lat, lon FROM lpd_geocodes")}
+    new = sorted(set(addresses) - set(cached))
+    if new:
+        streets = Streets(list(query_all(
+            {"url": LPD_POINTS, "oid": "OBJECTID", "page": 2000}, None)))
+        now = datetime.now(LOCAL).strftime("%Y-%m-%dT%H:%M:%S")
+        placed = [(a,) + streets.locate(a) + (now,) for a in new]
+        conn.executemany("INSERT INTO lpd_geocodes VALUES (?,?,?,?,?)", placed)
+        cached.update({a: (la, lo) for a, la, lo, _, _ in placed})
+        misses = sum(1 for p in placed if p[1] is None)
+        print(f"    geocoded {len(new)} new addresses, {misses} unplaced",
+              file=sys.stderr)
+    return cached
+
+
+def ingest_lpd(conn, since):
+    staged, skipped = {}, 0
+    for _year, url in lpd_layers("dispatch", since):
+        for f in lpd_rows(url):
+            a = f["attributes"]
+            case = (a.get("CASE_") or "").strip()
+            trec = (a.get("TREC") or "").strip()
+            if not (LPD_CASE.match(case) and a.get("DATE_") and trec.isdigit()):
+                skipped += 1
+                continue
+            h, m = divmod(int(trec), 100)
+            if h > 23 or m > 59:
+                skipped += 1
+                continue
+            staged[case] = (a, f"{a['DATE_']}T{h:02}:{m:02}:00",
+                            json.dumps(f, sort_keys=True))
+    places = lpd_places(conn, {(a.get("ADDRESS") or "").strip()
+                               for a, _, _ in staged.values()})
+    rows = []
+    for case, (a, occurred, raw) in staged.items():
+        address = (a.get("ADDRESS") or "").strip()
+        lat, lon = places.get(address, (None, None))
+        rows.append((("lpd", case, "Lincoln PD", case, occurred,
+                      a.get("CALL_TYPE"), a.get("INC_"), None, None, 0,
+                      address or None, lat, lon), raw))
+    if skipped:
+        print(f"  lpd: skipped {skipped} malformed rows")
+    return upsert(conn, rows)
+
+
+def ingest_lpd_stops(conn, since):
+    """Lincoln traffic stops. The tables carry no record id, and the ObjectId
+    is reassigned whenever LPD republishes a year, so a stop is keyed on its own
+    fields plus a count among identical rows. A stop LPD later recodes therefore
+    appears as a new record rather than an amendment."""
+    rows, skipped = [], 0
+    for year, url in lpd_layers("stops", since):
+        seen = {}
+        for f in lpd_rows(url):
+            a = f["attributes"]
+            # "9:05", "09:05" and "09:05:XX" all occur, some years mixing them
+            t = re.match(r"(\d{1,2}):(\d{2})", (a.get("TIME") or "").strip())
+            if not (a.get("DATE") and t) or int(t.group(1)) > 23:
+                skipped += 1
+                continue
+            occurred = f"{a['DATE']}T{int(t.group(1)):02}:{t.group(2)}:00"
+            fields = (occurred, a.get("RACE"), a.get("SEX"), a.get("REASON"),
+                      a.get("OUTCOME"), a.get("SEARCH"))
+            seen[fields] = seen.get(fields, 0) + 1
+            key = f"{year}:" + ":".join(str(v) for v in fields) + f":{seen[fields]}"
+            rows.append((("lpd_stops", key, "Lincoln PD", None, occurred,
+                          "Traffic stop", LPD_REASON.get(a.get("REASON")),
+                          LPD_OUTCOME.get(a.get("OUTCOME")), None, 1,
+                          None, None, None),
+                         json.dumps(f, sort_keys=True)))
+    if skipped:
+        print(f"  lpd_stops: skipped {skipped} rows without a date or time")
+    return upsert(conn, rows)
+
+
 FLOCK_COLUMNS = ("id", "userId", "searchDate", "networkCount", "reason")
 FLOCK_DIR = ROOT / "raw_data" / "flock"
 # Council Bluffs is the only metro portal that offers the export at all; Sarpy
@@ -539,6 +671,8 @@ SOURCES = {
     "alpr": ingest_alpr,
     "flock": ingest_flock,
     "opd_archive": ingest_opd_archive,
+    "lpd": ingest_lpd,
+    "lpd_stops": ingest_lpd_stops,
 }
 
 
@@ -546,10 +680,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("sources", nargs="*", choices=list(SOURCES),
-                   help="default: opd sarpy cbpd alpr flock")
+                   help="default: opd sarpy cbpd lpd lpd_stops alpr flock")
     p.add_argument("--since-days", type=int, default=30,
                    help="only pull incidents this recent (default 30); "
-                        "ignored by alpr, flock and opd_archive")
+                        "ignored by alpr, flock and opd_archive; lpd and "
+                        "lpd_stops read every year it touches")
     p.add_argument("--full", action="store_true",
                    help="pull the complete feed instead of --since-days")
     p.add_argument("--import-flock", metavar="CSV",
@@ -563,7 +698,8 @@ def main():
         import_flock(args.import_flock, args.agency)
         sources = ["flock"]
     else:
-        sources = args.sources or ["opd", "sarpy", "cbpd", "alpr", "flock"]
+        sources = args.sources or ["opd", "sarpy", "cbpd", "lpd", "lpd_stops",
+                                   "alpr", "flock"]
 
     since = None if args.full else datetime.now(timezone.utc) - timedelta(days=args.since_days)
 

@@ -1,7 +1,8 @@
-"""Omaha metro police activity dashboard.
+"""Omaha metro and Lincoln police activity dashboard.
 
-Covers Omaha PD, Council Bluffs PD and the Sarpy County agencies (Bellevue,
-Papillion, La Vista, Sheriff). Ralston PD publishes no machine-readable feed and
+Covers Omaha PD, Council Bluffs PD, the Sarpy County agencies (Bellevue,
+Papillion, La Vista, Sheriff) and Lincoln PD, whose stops have no location and
+so drop out of the map. Ralston PD publishes no machine-readable feed and
 is absent. OPD publishes NIBRS offence records with no stop or disposition data,
 so it contributes nothing to the enforcement panels.
 """

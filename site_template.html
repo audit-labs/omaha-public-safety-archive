@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Omaha Metro Police Activity</title>
-<meta name="description" content="Police incidents, vehicle stops and ALPR camera surveillance across the Omaha metro, from the agencies' own published feeds.">
+<title>Omaha Metro and Lincoln Police Activity</title>
+<meta name="description" content="Police incidents, vehicle stops and ALPR camera surveillance across the Omaha metro and Lincoln, from the agencies' own published feeds.">
 <style>
 :root {
   color-scheme: light;
@@ -93,7 +93,7 @@ footer a { color: var(--text-secondary); }
 <body>
 <div id="tip" role="status" aria-live="polite"></div>
 <div class="wrap">
-<h1>Omaha Metro Police Activity</h1>
+<h1>Omaha Metro and Lincoln Police Activity</h1>
 <p class="lede" id="lede"></p>
 <p class="stamp" id="stamp"></p>
 
@@ -106,7 +106,7 @@ footer a { color: var(--text-secondary); }
     <div class="legend" id="lg-out"></div>
     <div id="c-outcomes"></div>
   </div>
-  <p class="note">The two CAD systems record outcomes differently. Sarpy County writes <code>WRITTEN WARNING</code> and <code>CITATION</code> explicitly; Council Bluffs folds most non-citation outcomes into &ldquo;Handled by Officer.&rdquo; An agency that records fewer warnings will show a higher citation rate for that reason alone. Omaha PD publishes no stop or disposition data and is not included.</p>
+  <p class="note">The agencies record outcomes differently. Sarpy County writes <code>WRITTEN WARNING</code> and <code>CITATION</code> explicitly; Council Bluffs folds most non-citation outcomes into &ldquo;Handled by Officer.&rdquo; An agency that records fewer warnings will show a higher citation rate for that reason alone. Lincoln PD records one coded outcome per stop: warning, citation, criminal citation, jail, or none. Its code tables label the citation code &ldquo;Traffic official&rdquo; without defining it; it is counted here as a citation. Omaha PD publishes no stop or disposition data and is not included.</p>
   <details><summary>Show the numbers</summary><div id="t-outcomes"></div></details>
 </section>
 
@@ -118,7 +118,7 @@ footer a { color: var(--text-secondary); }
     <div id="c-prox"></div>
   </div>
   <p class="note">The two lines nearly overlap. Within 200&nbsp;m of a camera, stops are slightly more common than the same agencies' other calls (14.7% against 12.4%), but the median distance is 805&nbsp;m for stops and 780&nbsp;m for other calls.</p>
-  <p class="note">Comparing stops against <em>every</em> incident in the archive gives a larger gap, 2.6&times; within 200&nbsp;m. Most of the archive is Omaha, which reports no stops, so that comparison measures the difference between two areas rather than between stops and other calls. Limiting the baseline to the five agencies that report stops removes the gap.</p>
+  <p class="note">Comparing stops against <em>every</em> incident in the archive gives a larger gap, 2.6&times; within 200&nbsp;m. Most of the archive is Omaha, which reports no stops, so that comparison measures the difference between two areas rather than between stops and other calls. Limiting the baseline to the five agencies that report stops with locations removes the gap. Lincoln PD's stops have no location and are not in this comparison.</p>
   <p class="note">All three metro Flock transparency portals list <em>traffic enforcement</em> under prohibited uses. This measure does not contradict that. It is also too coarse to rule it out: cameras and enforcement both concentrate on arterial roads, and the camera locations are volunteer-mapped and incomplete.</p>
   <details><summary>Show the numbers</summary><div id="t-prox"></div></details>
 </section>
@@ -134,13 +134,23 @@ footer a { color: var(--text-secondary); }
 </section>
 
 <section>
+  <h2>Lincoln calls for service</h2>
+  <p>Lincoln PD dispatch records counted on a grid, with mapped ALPR cameras on top. Lincoln publishes its stops without a location, so this map shows every call instead.</p>
+  <div class="card">
+    <div class="legend" id="lg-lincoln"></div>
+    <div id="c-lincoln"></div>
+  </div>
+  <p class="note">Lincoln publishes dispatch records as an address with no coordinates, usually a hundred-block or an intersection. Each address is placed against the city's address points: an exact house where one matches, the middle of the hundred-block, or the point where the two streets' addresses meet. <span id="lincoln-placed"></span> Highways, ramps and addresses the dispatcher cut short are the usual misses. The point is where police were sent, which is not always where the incident happened.</p>
+</section>
+
+<section>
   <h2>ALPR searches</h2>
   <div id="searches"></div>
 </section>
 
 <section>
   <h2>Reported volume by agency</h2>
-  <p>Incidents per week, each agency on its own scale. Omaha PD's record goes back to 2015. The Sarpy County and Council Bluffs feeds each keep a rolling twelve months, so their history starts when this archive began collecting them.</p>
+  <p>Incidents per week, each agency on its own scale. Omaha PD's record goes back to 2015. The Sarpy County and Council Bluffs feeds each keep a rolling twelve months, so their history starts when this archive began collecting them. Lincoln PD publishes a table per year, starting here from 2025, and adds records in batches every few months, so its series ends months before the others.</p>
   <div class="small-mult" id="c-weekly"></div>
 </section>
 
@@ -151,8 +161,8 @@ footer a { color: var(--text-secondary); }
 </section>
 
 <footer>
-  <p>Built from the agencies' own published feeds: the Omaha Police incident view on DCGIS, the Sarpy County PublicCrimeMap, the Council Bluffs public calls-for-service feed, and the Flock Safety transparency portals. Camera locations from OpenStreetMap contributors, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>.</p>
-  <p>The Sarpy County and Council Bluffs feeds keep a rolling twelve months and delete older records. This archive keeps them. Source and the full database: <a href="https://github.com/audit-labs/omaha-public-safety-archive">github.com/audit-labs/omaha-public-safety-archive</a>.</p>
+  <p>Built from the agencies' own published feeds: the Omaha Police incident view on DCGIS, the Sarpy County PublicCrimeMap, the Council Bluffs public calls-for-service feed, Lincoln PD's dispatch and traffic stop tables and the city's address points, and the Flock Safety transparency portals. Camera locations from OpenStreetMap contributors, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>.</p>
+  <p>The Sarpy County and Council Bluffs feeds keep a rolling twelve months and delete older records. This archive keeps them.</p>
 </footer>
 </div>
 
@@ -198,7 +208,7 @@ function table(id, cols, rows) {
 (function () {
   const t = DATA.totals;
   document.getElementById('lede').textContent =
-    `${fmt(t.incidents)} incidents and ${fmt(t.stops)} officer-initiated vehicle stops from six law` +
+    `${fmt(t.incidents)} incidents and ${fmt(t.stops)} officer-initiated vehicle stops from seven law` +
     ` enforcement agencies, against ${fmt(t.cameras)} mapped license plate readers and` +
     ` ${fmt(t.searches)} published searches of one agency's camera network.`;
   document.getElementById('stamp').textContent = 'Rebuilt ' + t.built + '.';
@@ -310,29 +320,27 @@ function table(id, cols, rows) {
     d.map(r => [r.m, pct(r.stops, 2), pct(r.other, 2)]));
 })();
 
-/* ---- map: stop-density grid + cameras ---- */
-(function () {
-  const m = DATA.map;
+/* ---- maps: density grid + cameras ---- */
+function drawMap(m, cell, o) {
   if (!m || !m.cells.length) return;
   const seq = ['--seq-1', '--seq-2', '--seq-3', '--seq-4', '--seq-5', '--seq-6'].map(v => `var(${v})`);
-  legend('lg-map', [[seq[1], 'Fewer stops'], [seq[5], 'More stops'], [S2, 'ALPR camera'],
-    ['var(--outline)', 'City limits, Douglas County line']]);
+  legend(o.legend, [[seq[1], 'Fewer ' + o.unit], [seq[5], 'More ' + o.unit], [S2, 'ALPR camera'],
+    ['var(--outline)', o.outline]]);
   // bounds must cover the cameras too, or they render outside the frame
   const lats = m.cells.map(c => c[0]).concat(m.cameras.map(c => c[0]));
   const lons = m.cells.map(c => c[1]).concat(m.cameras.map(c => c[1]));
-  const lat0 = Math.min(...lats) - m.cell, lat1 = Math.max(...lats) + m.cell * 2;
-  const lon0 = Math.min(...lons) - m.cell, lon1 = Math.max(...lons) + m.cell * 2;
+  const lat0 = Math.min(...lats) - cell, lat1 = Math.max(...lats) + cell * 2;
+  const lon0 = Math.min(...lons) - cell, lon1 = Math.max(...lons) + cell * 2;
   const k = Math.cos((lat0 + lat1) / 2 * Math.PI / 180);
   const W = 900, H = Math.round(W * (lat1 - lat0) / ((lon1 - lon0) * k));
   const x = lon => (lon - lon0) / (lon1 - lon0) * W;
   const y = lat => H - (lat - lat0) / (lat1 - lat0) * H;
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img',
-    'aria-label': 'Map of vehicle stop density with ALPR camera locations' });
-  const clip = el('clipPath', { id: 'mapclip' });
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.label });
+  const clip = el('clipPath', { id: o.host + '-clip' });
   clip.appendChild(el('rect', { x: 0, y: 0, width: W, height: H, rx: 6 }));
   svg.appendChild(clip);
   svg.appendChild(el('rect', { x: 0, y: 0, width: W, height: H, fill: 'var(--surface-0)', rx: 6 }));
-  const plot = el('g', { 'clip-path': 'url(#mapclip)' });
+  const plot = el('g', { 'clip-path': `url(#${o.host}-clip)` });
   svg.appendChild(plot);
 
   const counts = m.cells.map(c => c[2]).sort((a, b) => a - b);
@@ -349,12 +357,12 @@ function table(id, cols, rows) {
       'stroke-dasharray': b.kind === 'county' ? '6 4' : 'none' }));
   });
 
-  const cw = x(lon0 + m.cell) - x(lon0), ch = y(lat0) - y(lat0 + m.cell);
+  const cw = x(lon0 + cell) - x(lon0), ch = y(lat0) - y(lat0 + cell);
   m.cells.forEach(([la, lo, n]) => {
-    const r = el('rect', { x: x(lo), y: y(la + m.cell), width: Math.max(cw - 1, 1),
+    const r = el('rect', { x: x(lo), y: y(la + cell), width: Math.max(cw - 1, 1),
       height: Math.max(ch - 1, 1), fill: colour(n), rx: 1 });
     plot.appendChild(r);
-    hoverable(r, `${fmt(n)} vehicle stops in this cell`);
+    hoverable(r, `${fmt(n)} ${o.unit} in this cell`);
   });
   m.cameras.forEach(([la, lo]) => {
     const c = el('circle', { cx: x(lo), cy: y(la), r: 4.5, fill: S2,
@@ -362,17 +370,30 @@ function table(id, cols, rows) {
     plot.appendChild(c);
     hoverable(c, 'ALPR camera<br>' + la.toFixed(4) + ', ' + lo.toFixed(4));
   });
-  [['Omaha', 41.257, -95.995], ['Council Bluffs', 41.262, -95.861],
-   ['Bellevue', 41.137, -95.914], ['Papillion', 41.155, -96.043],
-   ['La Vista', 41.183, -96.031], ['Ralston', 41.205, -96.043]].forEach(([n, la, lo]) => {
+  o.places.forEach(([n, la, lo]) => {
     if (la < lat0 || la > lat1 || lo < lon0 || lo > lon1) return;
     const t = el('text', { x: x(lo), y: y(la), 'text-anchor': 'middle', class: 'cat' });
     t.setAttribute('stroke', 'var(--surface-0)'); t.setAttribute('stroke-width', '3');
     t.setAttribute('paint-order', 'stroke'); t.textContent = n;
     plot.appendChild(t);
   });
-  document.getElementById('c-map').appendChild(svg);
-})();
+  document.getElementById(o.host).appendChild(svg);
+}
+drawMap(DATA.map.metro, DATA.map.cell, {
+  host: 'c-map', legend: 'lg-map', unit: 'vehicle stops',
+  outline: 'City limits, Douglas County line',
+  label: 'Map of vehicle stop density with ALPR camera locations',
+  places: [['Omaha', 41.257, -95.995], ['Council Bluffs', 41.262, -95.861],
+           ['Bellevue', 41.137, -95.914], ['Papillion', 41.155, -96.043],
+           ['La Vista', 41.183, -96.031], ['Ralston', 41.205, -96.043]] });
+if (DATA.map.lincoln_placed != null)
+  document.getElementById('lincoln-placed').textContent =
+    `${pct(DATA.map.lincoln_placed)} of records were placed.`;
+drawMap(DATA.map.lincoln, DATA.map.cell, {
+  host: 'c-lincoln', legend: 'lg-lincoln', unit: 'calls',
+  outline: 'Lincoln city limits',
+  label: 'Map of Lincoln PD calls for service with ALPR camera locations',
+  places: [] });
 
 /* ---- search audit ---- */
 (function () {

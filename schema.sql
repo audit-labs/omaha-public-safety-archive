@@ -4,8 +4,8 @@
 -- occurred_at is local time (America/Chicago); the services return UTC epochs
 -- and ingest.py converts on the way in.
 CREATE TABLE IF NOT EXISTS incidents (
-    source       TEXT NOT NULL,  -- opd | sarpy | cbpd | opd_csv
-    source_key   TEXT NOT NULL,  -- PK (opd) | IncidentId (sarpy) | cfs_number (cbpd)
+    source       TEXT NOT NULL,  -- opd | sarpy | cbpd | opd_archive | lpd | lpd_stops
+    source_key   TEXT NOT NULL,  -- PK (opd) | IncidentId (sarpy) | cfs_number (cbpd) | CASE_ (lpd)
     agency       TEXT NOT NULL,
     case_id      TEXT,
     occurred_at  TEXT NOT NULL,  -- ISO 8601, no offset
@@ -122,4 +122,15 @@ CREATE TABLE IF NOT EXISTS alpr_cameras (
     first_seen   TEXT NOT NULL,
     last_seen    TEXT NOT NULL,
     tags         TEXT NOT NULL  -- full OSM tag dict as JSON
+);
+
+-- Where each Lincoln PD dispatch address was placed (lincoln_geocode.py). LPD
+-- publishes no coordinates. Cached per address, unplaced ones (lat NULL)
+-- included, so a record's position is fixed once and never re-derived.
+CREATE TABLE IF NOT EXISTS lpd_geocodes (
+    address     TEXT PRIMARY KEY,
+    lat         REAL,
+    lon         REAL,
+    method      TEXT NOT NULL,  -- address | block | intersection | unmatched
+    geocoded_at TEXT NOT NULL
 );

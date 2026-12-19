@@ -12,10 +12,12 @@ import pandas as pd
 
 DB = Path(__file__).parent / "raw_data" / "metro.db"
 
-# Sarpy and Council Bluffs publish officer-initiated stops; ingest.py flags them
-# as is_stop. OPD publishes NIBRS offences only and contributes no stops.
+# Sarpy, Council Bluffs and Lincoln publish officer-initiated stops; ingest.py
+# flags them as is_stop. OPD publishes NIBRS offences only and contributes no
+# stops. Lincoln's stops carry no location, so they drop out of anything that
+# loads located incidents only.
 POLICE_AGENCIES = ("Omaha PD", "Council Bluffs PD", "Bellevue PD", "Papillion PD",
-                   "La Vista PD", "Sarpy County SO")
+                   "La Vista PD", "Sarpy County SO", "Lincoln PD")
 
 EARTH_M = 6371000.0
 
@@ -24,8 +26,10 @@ def connect():
     return sqlite3.connect(DB)
 
 
-def load_incidents(conn, agencies=None, start=None, end=None, categories=None):
-    where, params = ["lat IS NOT NULL", "lon IS NOT NULL"], []
+def load_incidents(conn, agencies=None, start=None, end=None, categories=None,
+                   located=True):
+    where, params = (["lat IS NOT NULL", "lon IS NOT NULL"] if located else
+                     ["1=1"]), []
     if agencies:
         where.append(f"agency IN ({','.join('?' * len(agencies))})")
         params += list(agencies)

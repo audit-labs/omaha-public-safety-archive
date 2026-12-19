@@ -1,5 +1,5 @@
 #+title: Omaha Public Safety Archive
-#+subtitle: Long-term archive and analysis of police activity and ALPR surveillance across the Omaha–Council Bluffs metropolitan area
+#+subtitle: Long-term archive and analysis of police activity and ALPR surveillance across the Omaha–Council Bluffs metropolitan area and Lincoln
 
 * Overview
 Public safety and automated license plate reader (ALPR) transparency feeds across the Omaha–Council Bluffs metro area largely operate on rolling windows and delete historical records once they age out.
@@ -16,11 +16,12 @@ Public safety and automated license plate reader (ALPR) transparency feeds acros
 | *Council Bluffs PD* | CBPD Public CFS Feed | Rolling 12-month window; refreshed every 10 min | Includes stop type, disposition, priority, and response time. Street addresses are withheld, though coordinates are exact. |
 | *Ralston PD* | /None/ | — | No machine-readable public feed available; absent from archive. |
 | *Douglas County SO* | /None/ | — | Publishes no incident or CFS feed (only aggregate Flock portal counts). |
+| *Lincoln PD* | Lincoln Open Data ArcGIS tables (dispatch records, traffic stops) | 2025–present; one table per year, refreshed in batches every few months | No coordinates. Dispatch addresses are geocoded against the city's address points (~95% placed). Stops carry date, time, race, sex, reason, outcome and search, with no location or record id. |
 
 ** ALPR Infrastructure & Search Audits
 | Dataset | Source | Coverage & Licensing | Notes |
 |---------+--------+----------------------+-------|
-| *ALPR Cameras* | OpenStreetMap via Overpass API | Metro bounding box (169 nodes at baseline) | Same underlying dataset rendered by DeFlock. Licensed under ODbL (attribution required). |
+| *ALPR Cameras* | OpenStreetMap via Overpass API | Metro and Lincoln bounding boxes (169 metro nodes at baseline) | Same underlying dataset rendered by DeFlock. Licensed under ODbL (attribution required). |
 | *ALPR Search Audits* | Flock Safety Transparency Portals | Rolling 30-day window | Council Bluffs publishes a downloadable 30-day search audit CSV. Sarpy County and Douglas County publish aggregate counts without exports; Omaha PD has no portal. |
 
 * Architecture & Data Integrity
@@ -50,7 +51,7 @@ For ingestion-only environments (e.g., CI runners), =requirements-ingest.txt= pr
 
 ** Data Ingestion
 #+begin_src sh
-# Initial full backfill across default sources (opd, sarpy, cbpd, alpr, flock)
+# Initial full backfill across default sources (opd, sarpy, cbpd, lpd, lpd_stops, alpr, flock)
 .venv/bin/python ingest.py --full
 
 # Incremental daily pull (last 30 days)
@@ -76,7 +77,7 @@ For ingestion-only environments (e.g., CI runners), =requirements-ingest.txt= pr
 #+end_src
 
 ** Municipal Boundaries
-Map outlines come from =raw_data/boundaries.geojson= (Douglas County city/county limits and Sarpy County municipal boundaries; Pottawattamie County, IA does not publish comparable boundaries). The boundaries rarely change, so they are refreshed by hand rather than in the daily pull:
+Map outlines come from =raw_data/boundaries.geojson= (Douglas County city/county limits, Sarpy County municipal boundaries and Lincoln's city limit; Pottawattamie County, IA does not publish comparable boundaries). The boundaries rarely change, so they are refreshed by hand rather than in the daily pull:
 #+begin_src sh
 .venv/bin/python fetch_boundaries.py
 #+end_src
@@ -115,6 +116,8 @@ Search IDs are stable UUIDs, so overlapping exports deduplicate. To prevent gaps
 * Methodology & Caveats
 - *Timestamps:* Upstream ArcGIS services return UTC epochs while their =WHERE= clauses differ (OPD and CBPD expect UTC; Sarpy expects Central). =ingest.py= normalizes all =occurred_at= values to local time (=America/Chicago=).
 - *Cross-Agency Normalization:* Incident taxonomies differ across agencies and are not directly comparable. =ingest.py= derives a unified =is_stop= flag per source, and stop outcomes compare citation and arrest rates via substring matching. Agencies that under-record warnings show higher apparent citation rates.
+- *Lincoln Geocoding:* =lincoln_geocode.py= places each dispatch address against the city's Address Points layer: exact house number, else the centroid of the hundred-block, else (for =A ST / B ST=) the midpoint of the closest pair of points on the two streets, rejected beyond 250 m. Results are cached per address in =lpd_geocodes=, unplaced ones included, so coordinates never change between runs. Highways, ramps and truncated street names account for most of the ~5% left unplaced.
+- *Lincoln Stops:* The tables have no record id and LPD reassigns =ObjectId= when it republishes a year, so =lpd_stops= keys each stop on its own fields plus a count among identical rows. A stop LPD recodes appears as a new record, not an amendment. Outcome code 2 ("Traffic official" in LPD's code tables, otherwise undefined) is counted as a citation. New year tables are found by name each run; =LPD_FIRST_YEAR= in =ingest.py= sets how far back to read.
 - *Camera Proximity Analysis:* All three local Flock portals prohibit traffic enforcement uses. When evaluating stop proximity to ALPR cameras, the baseline is restricted to non-stop calls from the *same reporting agencies* (Sarpy/CBPD). Comparing against the full archive inflates proximity (2.6× within 200 m) because Omaha PD represents most of the archive and reports no stops; like-for-like comparison yields 1.19× (median distance 805 m for stops vs. 780 m for other calls).
 - *Theme Detection:* Plotly embeds colors at figure creation time. =assets/theme.js= reads =prefers-color-scheme= into a Dash store so =app.py= builds light/dark figures directly without runtime basemap restyling issues.
 - *Legacy Screenshots:* Images in =screenshots/= reflect the earlier 2015–2023 dashboard build.
