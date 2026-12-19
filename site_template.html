@@ -106,31 +106,31 @@ footer a { color: var(--text-secondary); }
     <div class="legend" id="lg-out"></div>
     <div id="c-outcomes"></div>
   </div>
-  <p class="note">The two CAD systems record outcomes differently. Sarpy County writes <code>WRITTEN WARNING</code> and <code>CITATION</code> explicitly; Council Bluffs folds most non-citation outcomes into &ldquo;Handled by Officer.&rdquo; An agency that records warnings less thoroughly shows a higher citation rate for that reason alone. Omaha PD publishes no stop or disposition data at all and is absent here.</p>
+  <p class="note">The two CAD systems record outcomes differently. Sarpy County writes <code>WRITTEN WARNING</code> and <code>CITATION</code> explicitly; Council Bluffs folds most non-citation outcomes into &ldquo;Handled by Officer.&rdquo; An agency that records fewer warnings will show a higher citation rate for that reason alone. Omaha PD publishes no stop or disposition data and is not included.</p>
   <details><summary>Show the numbers</summary><div id="t-outcomes"></div></details>
 </section>
 
 <section>
   <h2>Distance to the nearest ALPR camera</h2>
-  <p>Where vehicle stops happen relative to automated licence plate readers, against every other call handled by <em>the same agencies</em> as a baseline. Both lines are shares of their own series, so the gap between them is what matters.</p>
+  <p>Where vehicle stops happen relative to automated license plate readers, against every other call handled by <em>the same agencies</em> as a baseline. Each line is a share of its own series, so compare the two lines rather than their heights.</p>
   <div class="card">
     <div class="legend" id="lg-prox"></div>
     <div id="c-prox"></div>
   </div>
-  <p class="note"><strong>The two lines nearly overlap, and that is the finding.</strong> Stops sit marginally closer to cameras than the same agencies' other calls &mdash; 14.7% against 12.4% within 200&nbsp;m &mdash; but the median distance is 805&nbsp;m for stops and 780&nbsp;m for everything else. There is no meaningful separation here.</p>
-  <p class="note">Comparing stops against <em>every</em> incident in the archive instead produces a much larger gap, 2.6&times; within 200&nbsp;m. That gap is an artifact: most of the archive is Omaha, a city that reports no stops at all, so the comparison was measuring the difference between two geographies rather than between stops and other calls. Restricting the baseline to the five agencies that actually report stops removes it.</p>
-  <p class="note">All three metro Flock transparency portals list <em>traffic enforcement</em> under prohibited uses. On this measure, at this resolution, nothing here contradicts that. It is a weak instrument &mdash; cameras and enforcement both concentrate on arterial roads, and camera locations are volunteer-mapped and incomplete &mdash; so it cannot clear an agency either.</p>
+  <p class="note">The two lines nearly overlap. Within 200&nbsp;m of a camera, stops are slightly more common than the same agencies' other calls (14.7% against 12.4%), but the median distance is 805&nbsp;m for stops and 780&nbsp;m for other calls.</p>
+  <p class="note">Comparing stops against <em>every</em> incident in the archive gives a larger gap, 2.6&times; within 200&nbsp;m. Most of the archive is Omaha, which reports no stops, so that comparison measures the difference between two areas rather than between stops and other calls. Limiting the baseline to the five agencies that report stops removes the gap.</p>
+  <p class="note">All three metro Flock transparency portals list <em>traffic enforcement</em> under prohibited uses. This measure does not contradict that. It is also too coarse to rule it out: cameras and enforcement both concentrate on arterial roads, and the camera locations are volunteer-mapped and incomplete.</p>
   <details><summary>Show the numbers</summary><div id="t-prox"></div></details>
 </section>
 
 <section>
   <h2>Where stops and cameras sit</h2>
-  <p>Vehicle stops aggregated onto a grid, with every mapped ALPR camera drawn on top.</p>
+  <p>Vehicle stops counted on a grid, with mapped ALPR cameras on top.</p>
   <div class="card">
     <div class="legend" id="lg-map"></div>
     <div id="c-map"></div>
   </div>
-  <p class="note">Outlines are city limits from Douglas County and Sarpy County GIS, with the Douglas County line dashed. Council Bluffs sits in Pottawattamie County, Iowa, which publishes neither, so it has no outline. Omaha is blank because Omaha PD publishes no stop data &mdash; the empty area is a gap in what the city reports, not an absence of stops. Camera locations come from OpenStreetMap, mapped by volunteers through the DeFlock project, and are certainly incomplete: Council Bluffs, Sarpy County and Douglas County together report 89 cameras on their own portals, and those three are not the only agencies running them.</p>
+  <p class="note">Outlines are city limits from Douglas County and Sarpy County GIS, with the Douglas County line dashed. Council Bluffs is in Pottawattamie County, Iowa, which publishes neither, so it has no outline. Douglas County is blank because none of its agencies publish stop records: Omaha PD's feed has no stops, and the Douglas County Sheriff and Ralston PD publish no feed. The Nebraska Crime Commission reports their stops only as annual totals per agency, with no locations. Camera locations come from OpenStreetMap, mapped by volunteers through the DeFlock project, and are incomplete: Council Bluffs, Sarpy County and Douglas County report 89 cameras on their own portals, and other agencies run cameras too.</p>
 </section>
 
 <section>
@@ -140,19 +140,19 @@ footer a { color: var(--text-secondary); }
 
 <section>
   <h2>Reported volume by agency</h2>
-  <p>Incidents per week, each agency on its own scale. Omaha PD's record begins in 2022; the Sarpy County and Council Bluffs feeds each serve a rolling twelve months, so their history starts when this archive started keeping it.</p>
+  <p>Incidents per week, each agency on its own scale. Omaha PD's record goes back to 2015. The Sarpy County and Council Bluffs feeds each keep a rolling twelve months, so their history starts when this archive began collecting them.</p>
   <div class="small-mult" id="c-weekly"></div>
 </section>
 
 <section>
   <h2>What is and is not here</h2>
   <div class="card"><div id="t-coverage"></div></div>
-  <p class="note"><strong>Ralston PD publishes no machine-readable feed and does not appear anywhere on this page.</strong> Gretna and Springfield appear in the Sarpy County feed as fire departments only; their police departments do not report to it. Each feed uses its own incident taxonomy and none of them are comparable to each other, so nothing here counts &ldquo;crime&rdquo; across agencies &mdash; only what each agency itself published.</p>
+  <p class="note">Ralston PD and the Douglas County Sheriff publish no machine-readable incident feed and do not appear on this page. Gretna and Springfield appear in the Sarpy County feed as fire departments only; their police departments do not report to it. Each feed uses its own incident categories, which do not line up with each other, so this page does not compare &ldquo;crime&rdquo; across agencies.</p>
 </section>
 
 <footer>
   <p>Built from the agencies' own published feeds: the Omaha Police incident view on DCGIS, the Sarpy County PublicCrimeMap, the Council Bluffs public calls-for-service feed, and the Flock Safety transparency portals. Camera locations from OpenStreetMap contributors, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>.</p>
-  <p>The Sarpy County and Council Bluffs feeds keep a rolling twelve months and drop what falls outside it. This archive keeps what they drop. Source and the full database: <a href="https://github.com/audit-labs/omaha-public-safety-archive">github.com/audit-labs/omaha-public-safety-archive</a>.</p>
+  <p>The Sarpy County and Council Bluffs feeds keep a rolling twelve months and delete older records. This archive keeps them. Source and the full database: <a href="https://github.com/audit-labs/omaha-public-safety-archive">github.com/audit-labs/omaha-public-safety-archive</a>.</p>
 </footer>
 </div>
 
@@ -199,7 +199,7 @@ function table(id, cols, rows) {
   const t = DATA.totals;
   document.getElementById('lede').textContent =
     `${fmt(t.incidents)} incidents and ${fmt(t.stops)} officer-initiated vehicle stops from six law` +
-    ` enforcement agencies, against ${fmt(t.cameras)} mapped licence plate readers and` +
+    ` enforcement agencies, against ${fmt(t.cameras)} mapped license plate readers and` +
     ` ${fmt(t.searches)} published searches of one agency's camera network.`;
   document.getElementById('stamp').textContent = 'Rebuilt ' + t.built + '.';
   const tiles = [
@@ -276,7 +276,7 @@ function table(id, cols, rows) {
     t.textContent = r.m; svg.appendChild(t);
   });
   const ax = el('text', { x: (padL + W - padR) / 2, y: H - 6, 'text-anchor': 'middle' });
-  ax.textContent = 'metres to the nearest camera'; svg.appendChild(ax);
+  ax.textContent = 'meters to the nearest camera'; svg.appendChild(ax);
 
   const path = (key, col) => {
     const dstr = d.map((r, i) => `${i ? 'L' : 'M'}${x(r.m)},${y(r[key])}`).join(' ');
@@ -382,19 +382,19 @@ function table(id, cols, rows) {
   host.innerHTML =
     `<p>Council Bluffs PD publishes every search run against its camera network for the ` +
     `trailing 30 days. Between ${s.first} and ${s.last} there were <b>${fmt(s.searches)}</b>. ` +
-    `Its own access policy states that all system access requires a valid reason.</p>` +
+    `Its access policy requires a valid reason for every search.</p>` +
     `<div class="card">` +
       `<div class="legend"><span><i style="background:${S2}"></i>Search recorded a reason</span>` +
       `<span><i style="background:var(--grid)"></i>No reason recorded</span></div>` +
       `<div id="c-reason"></div>` +
       `<p class="note" style="margin:.7rem 0 0">${fmt(s.with_reason)} of ${fmt(s.searches)} searches ` +
-      `carried any reason at all. The reasons that exist are free text, often a single word. ` +
-      `The user id is redacted by Flock before publication, so no search here can be attributed ` +
+      `recorded a reason. The reasons are free text, often a single word. ` +
+      `Flock redacts the user id before publication, so no search can be traced ` +
       `to a person.</p>` +
     `</div>` +
-    `<p style="margin-top:1.4rem">Each search reaches across a sharing network of other agencies' ` +
-    `cameras. The median search touched <b>${fmt(s.median_networks)}</b> networks; the largest ` +
-    `touched <b>${fmt(s.max_networks)}</b>.</p>` +
+    `<p style="margin-top:1.4rem">Each search also queries the cameras of other agencies that share with Council Bluffs. ` +
+    `The median search reached <b>${fmt(s.median_networks)}</b> networks; the largest ` +
+    `reached <b>${fmt(s.max_networks)}</b>.</p>` +
     `<div class="card"><div id="c-net"></div></div>` +
     `<details><summary>Most common stated reasons</summary><div id="t-reasons"></div></details>`;
 
