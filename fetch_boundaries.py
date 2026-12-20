@@ -5,7 +5,8 @@ data, so this is a rare manual refresh rather than part of the daily pull.
 Douglas County publishes its own city limits and boundary; Sarpy publishes
 municipal boundaries under a different field name. Council Bluffs sits in
 Pottawattamie County, Iowa, which publishes neither, so it is unoutlined.
-Lincoln's city limit is the city's own 2023 layer, the newest it publishes.
+Lincoln's city limit is the city's own 2023 layer, the newest it publishes,
+and its major streets give the Lincoln map something to read positions against.
 """
 
 import json
@@ -34,6 +35,9 @@ LAYERS = [
     {"kind": "city", "name": "Lincoln", "name_field": None,
      "url": "https://services1.arcgis.com/wpJGOi6N4Rq5cqFv/arcgis/rest/services"
             "/City_Limit_2023/FeatureServer/0"},
+    {"kind": "road", "name_field": "STNAME",
+     "url": "https://services1.arcgis.com/wpJGOi6N4Rq5cqFv/arcgis/rest/services"
+            "/Streets_Major/FeatureServer/0"},
 ]
 
 
@@ -64,11 +68,9 @@ def main():
     OUT.write_text(json.dumps(
         {"type": "FeatureCollection", "features": features},
         separators=(",", ":")))
-    verts = sum(len(r) for f in features
-                for poly in ([f["geometry"]["coordinates"]]
-                             if f["geometry"]["type"] == "Polygon"
-                             else f["geometry"]["coordinates"])
-                for r in poly)
+    def count(c):
+        return 1 if isinstance(c[0], (int, float)) else sum(count(x) for x in c)
+    verts = sum(count(f["geometry"]["coordinates"]) for f in features)
     print(f"  wrote {OUT.relative_to(OUT.parent.parent)}: "
           f"{len(features)} features, {verts} vertices, "
           f"{OUT.stat().st_size / 1024:.0f} KiB")

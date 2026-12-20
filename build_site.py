@@ -94,6 +94,8 @@ def boundaries(lincoln):
     gj = json.loads(src.read_text())
     out = []
     for f in gj["features"]:
+        if f["properties"]["kind"] == "road":
+            continue
         if (f["properties"]["name"] == "Lincoln") != lincoln:
             continue
         g = f["geometry"]
@@ -104,6 +106,49 @@ def boundaries(lincoln):
         out.append({"name": f["properties"]["name"],
                     "kind": f["properties"]["kind"], "rings": rings})
     return out
+
+
+# Lincoln major streets named on its map, keyed on the layer's STNAME. Numbered
+# streets run north-south and are labelled at their north end inside the city
+# limit, the rest at their east end, so labels sit at the edges rather than over
+# the densest cells.
+LINCOLN_ROADS = {
+    "O": "O St", "A": "A St", "VINE": "Vine St", "HOLDREGE": "Holdrege St",
+    "PIONEERS": "Pioneers Blvd", "OLD CHENEY": "Old Cheney Rd",
+    "CORNHUSKER": "Cornhusker Hwy", "INTERSTATE 80": "I-80",
+    "NEBRASKA HWY 2": "Hwy 2", "10TH": "10th St", "27TH": "27th St",
+    "48TH": "48th St", "70TH": "70th St", "84TH": "84th St",
+}
+LINCOLN_FIRST_ST = -96.716
+
+
+def lincoln_roads(limit):
+    """Lincoln's major streets as paths, and [name, lat, lon] label points."""
+    gj = json.loads((ROOT / "raw_data" / "boundaries.geojson").read_text())
+    paths, by_name = [], {}
+    for f in gj["features"]:
+        if f["properties"]["kind"] != "road":
+            continue
+        pts = [[round(x, 4), round(y, 4)] for x, y in f["geometry"]["coordinates"]]
+        paths.append(pts)
+        by_name.setdefault(f["properties"]["name"], []).extend(pts)
+    ring = [pt for b in limit for r in b["rings"] for pt in r]
+    if not ring:
+        return paths, []
+    m = 0.01   # keep labels off the city line
+    lon0, lon1 = min(p[0] for p in ring) + m, max(p[0] for p in ring) - m
+    lat0, lat1 = min(p[1] for p in ring) + m, max(p[1] for p in ring) - m
+    labels = []
+    for key, label in LINCOLN_ROADS.items():
+        # NW 48th and N 48th share a STNAME; the west-side ones lie west of 1st St
+        west = LINCOLN_FIRST_ST if key[0].isdigit() else lon0
+        pts = [p for p in by_name.get(key, [])
+               if max(lon0, west) <= p[0] <= lon1 and lat0 <= p[1] <= lat1]
+        if not pts:
+            continue
+        x, y = max(pts, key=(lambda p: p[1]) if key[0].isdigit() else (lambda p: p[0]))
+        labels.append([label, y, x])
+    return paths, labels
 
 
 def grid_cells(points):
@@ -124,6 +169,8 @@ def map_layers(conn):
     s, w, n, e = LINCOLN_BBOX
     in_lincoln = cams["lat"].between(s, n) & cams["lon"].between(w, e)
     as_points = lambda c: [[round(r.lat, 5), round(r.lon, 5)] for r in c.itertuples()]
+    limit = boundaries(lincoln=True)
+    roads, labels = lincoln_roads(limit)
     return {
         "cell": CELL,
         "metro": {
@@ -132,9 +179,11 @@ def map_layers(conn):
             "cameras": as_points(cams[~in_lincoln]),
         },
         "lincoln": {
-            "boundaries": boundaries(lincoln=True),
+            "boundaries": limit,
             "cells": grid_cells(df[df["agency"] == "Lincoln PD"]),
             "cameras": as_points(cams[in_lincoln]),
+            "roads": roads,
+            "labels": labels,
         },
         "lincoln_placed": conn.execute(
             """SELECT ROUND(AVG(lat IS NOT NULL), 4) FROM incidents_current

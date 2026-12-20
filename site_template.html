@@ -364,15 +364,21 @@ function drawMap(m, cell, o) {
     plot.appendChild(r);
     hoverable(r, `${fmt(n)} ${o.unit} in this cell`);
   });
+  // roads over the cells: under them they would be hidden wherever there is data
+  (m.roads || []).forEach(p => plot.appendChild(el('path', {
+    d: p.map((pt, i) => `${i ? 'L' : 'M'}${x(pt[0]).toFixed(1)},${y(pt[1]).toFixed(1)}`).join(' '),
+    fill: 'none', stroke: 'var(--text-muted)', 'stroke-width': 1, opacity: .6,
+    'stroke-linejoin': 'round', 'stroke-linecap': 'round' })));
   m.cameras.forEach(([la, lo]) => {
     const c = el('circle', { cx: x(lo), cy: y(la), r: 4.5, fill: S2,
       stroke: 'var(--surface-0)', 'stroke-width': 2 });
     plot.appendChild(c);
     hoverable(c, 'ALPR camera<br>' + la.toFixed(4) + ', ' + lo.toFixed(4));
   });
-  o.places.forEach(([n, la, lo]) => {
+  o.places.concat(m.labels || []).forEach(([n, la, lo]) => {
     if (la < lat0 || la > lat1 || lo < lon0 || lo > lon1) return;
-    const t = el('text', { x: x(lo), y: y(la), 'text-anchor': 'middle', class: 'cat' });
+    // keep a label that falls at the frame's top edge readable
+    const t = el('text', { x: x(lo), y: Math.max(y(la), 16), 'text-anchor': 'middle', class: 'cat' });
     t.setAttribute('stroke', 'var(--surface-0)'); t.setAttribute('stroke-width', '3');
     t.setAttribute('paint-order', 'stroke'); t.textContent = n;
     plot.appendChild(t);
@@ -391,9 +397,9 @@ if (DATA.map.lincoln_placed != null)
     `${pct(DATA.map.lincoln_placed)} of records were placed.`;
 drawMap(DATA.map.lincoln, DATA.map.cell, {
   host: 'c-lincoln', legend: 'lg-lincoln', unit: 'calls',
-  outline: 'Lincoln city limits',
+  outline: 'Lincoln city limits, major streets',
   label: 'Map of Lincoln PD calls for service with ALPR camera locations',
-  places: [] });
+  places: [['Downtown', 40.8136, -96.7026]] });
 
 /* ---- search audit ---- */
 (function () {
